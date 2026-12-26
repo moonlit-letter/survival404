@@ -482,7 +482,7 @@ footer #save svg,footer #sound svg{display:none}
 </section>
 <footer>
   <span id="hint"></span>
-  <div id="welcome"><a id="chapters" href="index.html">‹ &nbsp;챕터 목록</a><span>2027. 04. 06 &nbsp; / &nbsp; 15:00</span></div>
+  <div id="welcome"><a id="chapters" href="index.html?v=4">‹ &nbsp;챕터 목록</a><span>2027. 04. 06 &nbsp; / &nbsp; 15:00</span></div>
   <div id="fileTools"><span id="saveStatus" role="status"></span><button id="controls">조작법</button><button id="load">불러오기</button><button id="export">파일 저장</button><button id="import">파일 불러오기</button><label id="volumeBar">전체 소리 음량<input type="range" min="0" max="100" value="38" id="level"></label></div>
 </footer>
 </main>
@@ -522,7 +522,12 @@ function third(x){
   if(!obj(x)||x.chapter!==3||x.cleared!==true||!name404(x.playerName)||!obj(x.diary)||!obj(x.remaining)||
     !['noodles','tuna','snack','bread'].includes(x.fed)||!['ask','watch'].includes(x.doorDecision))return null;
   const remaining={};
-  for(const k of itemIds)if(Number.isInteger(x.remaining[k])&&x.remaining[k]>=0&&x.remaining[k]<=999)remaining[k]=x.remaining[k];
+  for(const k of itemIds)if(Object.hasOwn(x.remaining,k)){
+    const n=x.remaining[k];
+    if(!Number.isInteger(n)||n<0||n>999)return null;
+    remaining[k]=n;
+  }
+  if(x.diff!=null&&!['','easy','hard'].includes(x.diff))return null;
   return {chapter:3,cleared:true,at:str(x.at,40),date:str(x.date,10),playerName:name404(x.playerName),diff:str(x.diff,8),
     diary:{line:Number.isInteger(x.diary.line)?x.diary.line:-1,text:str(x.diary.text,200)},doorDecision:x.doorDecision,
     doorRole:str(x.doorRole,8),heard:list(x.heard),noise:num(x.noise),doorFailures:num(x.doorFailures),
@@ -533,24 +538,65 @@ function third(x){
       bandageUsed:x.companion?.bandageUsed===true,hasGun:true,gunInBag:true,gunChecked:false,armScrape:true},
     news:{checkpointEmpty:true},edition:num(x.edition),audio:audio(x.audio)};
 }
+function fourth(x){
+  if(!obj(x)||x.chapter!==4||x.cleared!==true||!name404(x.playerName)||!['easy','hard'].includes(x.diff)||
+    !Number.isInteger(x.ammo)||x.ammo<1||x.ammo>3||!Number.isInteger(x.noise)||x.noise<0||x.noise>50||
+    !Array.isArray(x.route)||x.route.length!==3||!x.route.every(n=>typeof n==='string'&&n.length<=60)||
+    !['bag','case'].includes(x.bag)||!['noodles','tuna','snack','bread'].includes(x.breakfast)||
+    !obj(x.remaining)||!(x.remaining[x.breakfast]>0)||x.breakfast==='noodles'&&(!x.remaining.pot||!x.reserveWater&&!x.remaining.water))return null;
+  const goods={};
+  for(const k of ['remaining','loot','lost','dinner']){
+    const st=x[k];if(!obj(st))return null;
+    goods[k]={};
+    for(const key of itemIds)if(key in st){
+      const n=st[key];if(!Number.isInteger(n)||n<0||n>1100)return null;goods[k][key]=n
+    }
+  }
+  return {chapter:4,cleared:true,at:str(x.at,40),date:'2027-04-07',playerName:name404(x.playerName),diff:x.diff,...goods,
+    reserveWater:x.reserveWater===true,bag:x.bag,route:x.route.map(n=>str(n,60)),ammo:x.ammo,noise:x.noise,
+    phoneChargeMinutes:x.phoneChargeMinutes===20?20:0,powerBankChargeMinutes:x.powerBankChargeMinutes===20&&x.remaining.power?20:0,
+    breakfast:x.breakfast,breakfastWater:x.breakfast==='noodles'?(x.reserveWater?'reserve':'bottle'):'none',breakfastConsumed:false,
+    gridPower:true,runningWater:false,flags:{doorLocked:true,boltLocked:true,chainLocked:true,doorLockPowered:false,
+    learnedAboutCommuter:true,stayingForSurvival:true,waitedAtDoor:true},
+    companion:{name:'윤세아',hasGun:true,gunInBag:true,gunChecked:true,armScrape:true,bandageUsed:x.companion?.bandageUsed===true},
+    audio:audio(x.audio)}
+}
+// Compare the complete history through the specified chapter, including the run ID.
+function sameThrough(a,b,n){
+  const x=normalize(a),y=normalize(b);
+  if(!x||!y||x.id!==y.id)return false;
+  for(let i=1;i<=n;i++)if(JSON.stringify(x.chapters[i])!==JSON.stringify(y.chapters[i]))return false;
+  return true;
+}
+function link4(run){
+  const v=normalize(run);
+  if(!v?.chapters[3])throw Error('챕터 3 완료 기록이 필요합니다.');
+  const saved=read();
+  if(root.location?.protocol!=='file:'&&sameThrough(saved,v,3))
+    return 'chapter4.html#from3='+encodeURIComponent(v.id)+'&at='+encodeURIComponent(v.chapters[3].at);
+  return 'chapter4.html#continue404='+encodeURIComponent(JSON.stringify(v))
+}
+
 function normalize(x){
-  if(!obj(x)||x.game!=='survival404-campaign'||x.version!==1||!obj(x.chapters))return null;
-  const one=first(x.chapters[1]),two=second(x.chapters[2]),three=third(x.chapters[3]);
-  if((x.chapters[1]!=null&&!one)||(x.chapters[2]!=null&&!two)||(x.chapters[3]!=null&&!three))return null;
+  if(!obj(x)||x.game!=='survival404-campaign'||x.version!==1||!obj(x.chapters)||Object.keys(x.chapters).some(k=>!['1','2','3','4'].includes(k)))return null;
+  const one=first(x.chapters[1]),two=second(x.chapters[2]),three=third(x.chapters[3]),four=fourth(x.chapters[4]);
+  if((x.chapters[4]!=null&&!four)||(x.chapters[1]!=null&&!one)||(x.chapters[2]!=null&&!two)||(x.chapters[3]!=null&&!three))return null;
   const id=one?.id||str(x.id,100);
-  if(!id||(!one&&!two&&!three)||(one&&three&&!two))return null;
+  if(!id||(!one&&!two&&!three&&!four)||(one&&three&&!two)||((one||two)&&four&&!three))return null;
   if(one&&two&&(one.playerName!==two.playerName||one.difficulty!==two.difficulty))return null;
+  if(three&&!three.diff&&two)three.diff=two.difficulty;
+  if(three&&four&&(three.playerName!==four.playerName||(three.diff&&three.diff!==four.diff)))return null;
   if(two&&three&&(two.playerName!==three.playerName||(three.diff&&two.difficulty!==three.diff)))return null;
-  return {game:'survival404-campaign',version:1,id,chapters:{...(one?{1:one}:{}),...(two?{2:two}:{}),...(three?{3:three}:{})}};
+  return {game:'survival404-campaign',version:1,id,chapters:{...(one?{1:one}:{}),...(two?{2:two}:{}),...(three?{3:three}:{}),...(four?{4:four}:{})}};
 }
 function link3(run){
   const v=normalize(run);
   if(!v?.chapters[2])throw Error('챕터 2 완료 기록이 필요합니다.');
   const saved=read();
   // A normal site transition only needs an opaque run identifier.
-  if(root.location?.protocol!=='file:'&&saved?.id===v.id&&JSON.stringify(saved.chapters[2])===JSON.stringify(v.chapters[2]))
-    return 'chapter3.html#from2='+encodeURIComponent(v.id);
-  return 'chapter3.html#continue404='+encodeURIComponent(JSON.stringify(v));
+  if(root.location?.protocol!=='file:'&&sameThrough(saved,v,2))
+    return 'chapter3.html?v=4#from2='+encodeURIComponent(v.id);
+  return 'chapter3.html?v=4#continue404='+encodeURIComponent(JSON.stringify(v));
 }
 function complete3(run,ask=()=>false){
   const v=normalize(run),old=read();
@@ -569,12 +615,16 @@ function read(){try{return normalize(JSON.parse(localStorage.getItem(KEY)||'null
 function write(value){const v=normalize(value);if(!v)throw Error('기록 형식 오류');localStorage.setItem(KEY,JSON.stringify(v));return v;}
 function id(){return root.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
 function make(one,two,runId){return normalize({game:'survival404-campaign',version:1,id:one?.id||runId||id(),chapters:{'1':one,'2':two}});}
-function complete1(raw,ask=()=>false){const one=first(raw);if(!one)throw Error('챕터 1 기록 없음');const old=read();if(old?.id===one.id)return old;if(old&&!ask())return null;return write(make(one));}
-function complete2(context,raw,ask=()=>false){const two=second(raw);if(!two)throw Error('챕터 2 기록 없음');const one=first(context?.one),runId=one?.id||str(context?.id,100);if(!runId)throw Error('플레이 기록 ID 없음');const old=read();if(old&&(old.id!==runId||old.chapters['2']||old.chapters['3'])&&!ask())return null;return write(make(one,two,runId));}
+function replaceEarlier(old,n,ask){
+  if(!old.chapters[4]||typeof root.confirm!=='function')return ask();
+  return root.confirm('챕터 '+n+' 결과로 공통 기록을 갱신하면 이후 챕터의 완료 기록이 4장까지 지워집니다. 각 장의 진행 저장은 유지됩니다. 교체할까요?');
+}
+function complete1(raw,ask=()=>false){const one=first(raw);if(!one)throw Error('챕터 1 기록 없음');const old=read();if(old?.id===one.id)return old;if(old&&!replaceEarlier(old,1,ask))return null;return write(make(one));}
+function complete2(context,raw,ask=()=>false){const two=second(raw);if(!two)throw Error('챕터 2 기록 없음');const one=first(context?.one),runId=one?.id||str(context?.id,100);if(!runId)throw Error('플레이 기록 ID 없음');const old=read();if(old&&(old.id!==runId||old.chapters['2']||old.chapters['3']||old.chapters['4'])&&!replaceEarlier(old,2,ask))return null;return write(make(one,two,runId));}
 function download(value,name='survival404_campaign.json'){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function link(one){const v=first(one);if(!v)throw Error('챕터 1 기록 없음');return 'chapter2_step4.html#continue404='+encodeURIComponent(JSON.stringify({playerName:v.playerName,diff:v.difficulty,audioPrefs404:v.audio,campaign404:v}));}
 function incoming(){try{if(!location.hash.startsWith('#continue404='))return null;return first(JSON.parse(decodeURIComponent(location.hash.slice(13))).campaign404);}catch(e){return null;}}
-root.Survival404=Object.freeze({KEY,first,second,third,link3,complete3,normalize,read,write,id,make,complete1,complete2,download,link,incoming});
+root.Survival404=Object.freeze({KEY,first,second,third,fourth,sameThrough,link4,link3,complete3,normalize,read,write,id,make,complete1,complete2,download,link,incoming});
 })(globalThis);
 </script>
 <script>
@@ -845,7 +895,13 @@ function validateSave(raw) {
       s.campaignBase=S404.make(old.chapters[1],two,old.id);
   }
   if(s.campaignBase?.chapters[2]&&s.campaignBase.chapters[2].playerName!==s.name)throw Error('이전 챕터 이름과 다릅니다.');
-  if(s.campaignBase)s.runId404=s.campaignBase.id;
+  if(s.campaignBase){
+    const two=s.campaignBase.chapters[2];
+    if(!two||s.difficulty&&s.difficulty!==two.difficulty)throw Error('이전 챕터 난이도가 다릅니다.');
+    s.difficulty=two.difficulty;
+    s.campaignBase=S404.make(s.campaignBase.chapters[1],two,s.campaignBase.id);
+    s.runId404=s.campaignBase.id;
+  }
   remapBookmark(s,v.edition||0);
   return s;
 }
@@ -904,7 +960,11 @@ function currentLines(s=state) {
     case 'reply':return STORY[s.doorChoice];
     case 'warning':return STORY.warning.map(l=>l.key==='memory'?{...l,caption:doorMemory(s)}:l);
     case 'rescue':return STORY[s.role]||STORY.hold;
-    case 'foodIntro':return STORY.foodIntro.filter(l=>s.stock.aid||l.key!=='aid');
+    case 'foodIntro':return s.stock.aid?STORY.foodIntro:[
+      STORY.foodIntro[0],
+      beat(G,'뭐 그렇게 꼭꼭 숨겨 놔? 나도 좀 보자.', 'peek:2:1.32:.99:.05',0,1,'고개를 돌리니 여자가 목을 쭉 빼고 있다.'),
+      beat(M,'……다 봤네.', 'late:0',10,2)
+    ];
     case 'serve':{
       const caption={
         noodles:s.mealWater==='dry'?'면을 반으로 부쉈다.':s.side?'참치캔 하나를 따서 컵라면 옆에 놓았다.':'컵라면 하나에 젓가락 두 벌.',
@@ -2190,10 +2250,10 @@ function renderEnding() {
   end.append(node('small','CHAPTER 3 COMPLETE　·　쾅쾅쾅','record-date'),node('h2','“오늘은 살았네!”'),
     node('p','404호에 남은 두 사람 · '+state.name+' & 윤세아'),
     node('p',[mealName(),state.aidUsed?'세아가 팔에 붕대를 감았다':null,state.diary].filter(Boolean).join('  ·  '),'muted'));
-  const buttons=node('div',undefined,'actions'); buttons.append(button('다음 장용 클리어 기록',()=>downloadJSON('404_chapter3_clear.json',clearRecord()),'primary'),
+  const buttons=node('div',undefined,'actions'); buttons.append(button('다음 장용 클리어 기록',()=>downloadJSON('404_chapter3_clear.json',transferRecord())),
     button('진행 파일 내보내기',exportPage),button('처음 화면으로',backToTitle)); end.append(buttons);
   refreshEndOptions(end,buttons);
-  storeJSON(CLEAR,clearRecord());
+  storeJSON(CLEAR,transferRecord());
 }
 function downloadJSON(filename,data) {
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -2311,17 +2371,27 @@ function completedRun(){
     audio:{volume:settings.volume,music:!settings.mute&&settings.bgm>0}};
   return S404.normalize({game:'survival404-campaign',version:1,id:runId,chapters:{...(base?.chapters||{}),3:value}});
 }
+// Keep the flat v1 fields for older readers. Also carry the exact prior run for offline transfers.
+function transferRecord(){
+  const run=completedRun();
+  return run?{...clearRecord(),...run.chapters[3],campaign404:run}:clearRecord();
+}
 function saveCampaignEnd(){
   const current=completedRun();
   if(!current){state.saveNote404='공통 기록의 이름을 확인하세요. 3장 진행 파일은 따로 저장할 수 있습니다.';return;}
   try{
-    const saved=S404.complete3(current,()=>confirm('기존 공통 완료 기록을 이번 플레이 결과로 교체할까요? 취소하면 이번 결과만 별도로 백업할 수 있습니다.'));
+    const saved=S404.complete3(current,()=>confirm('이번 3장 결과로 공통 기록을 교체할까요? 이전 4장 완료 기록도 교체됩니다. 취소해도 이번 결과로 4장을 시작하거나 따로 백업할 수 있습니다.'));
     state.saveNote404=saved?'공통 완료 기록에 챕터 3을 저장했습니다.':'앞선 공통 기록은 유지했습니다. 이번 결과는 별도로 백업할 수 있습니다.';
   }catch{state.saveNote404='브라우저에 저장할 수 없어요. 완료 기록을 파일로 백업하세요.';}
 }
 function refreshEndOptions(end,buttons){
   const run=completedRun();
-  if(run)buttons.append(button('공통 완료 기록 백업',()=>S404.download(run)));
+  if(run){
+    const play=button('CHAPTER 4 이어서 시작 ▶',()=>location.assign(S404.link4(run)),'primary');
+    play.id='nextChapter4';
+    buttons.prepend(play);
+    buttons.append(button('공통 완료 기록 백업',()=>S404.download(run)));
+  }
   buttons.append(button('챕터 목록',()=>location.assign($('chapters').href)));
   end.append(node('p',state.saveNote404||'불러온 완료 장면입니다. 기존 공통 기록은 유지됩니다.','muted'));
 }
@@ -2483,7 +2553,7 @@ Promise.all(Object.entries(chapterAssets.images).map(async ([id,file])=>{
   art[id]=im;
 })).then(()=>{
   buildSprites();loaded=true;
-  if(location.protocol==='file:')$('chapters').href='https://moonlit-letter.github.io/survival404/';
+  if(location.protocol==='file:')$('chapters').href='index.html';
   offerCarry();$('start').disabled=$('musicPreview').disabled=false;renderPhase();requestAnimationFrame(frame);
   if(location.hash==='#resume'){
     try{history.replaceState(null,'',location.pathname+location.search);}catch{}
