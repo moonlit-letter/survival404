@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c0b12">
+<title>생존경쟁 404호 | 챕터 목록</title>
+<script src="save-system.js?v=4"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0b12;color:#efe5dc;font:16px/1.65 'Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:780px;margin:auto;padding:clamp(20px,5vw,56px) 20px}
+h1{font-size:clamp(38px,8vw,64px);line-height:1.1;margin:16px 0}
+small,p{color:#c2b5b2}header small{letter-spacing:.17em;color:#d7b091}
+section{border:1px solid #6c5762;background:#18141e;padding:20px;margin:18px 0}
+h2{font-size:20px;margin:0 0 12px;line-height:1.45}
+a,button{display:inline-block;font:inherit;color:#f3e7dc;background:#3b2934;border:1px solid #ad9183;text-decoration:none;padding:10px 14px;margin:5px 4px 5px 0;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+a:focus-visible,button:focus-visible{outline:2px solid #edd1a3;outline-offset:2px}
+a:hover,button:enabled:hover{border-color:#edd1a3;color:#fff}
+button:disabled{opacity:.5;cursor:default}#status{color:#dbc3a7}[hidden]{display:none}
+footer{font-size:13px;color:#b6a8a9}#continue{background:#ebcfab;color:#241821;font-weight:bold}
+#fromOne,#fromTwo,#fromThree{background:#563842;color:#fff0d8}
+section p{margin:.4em 0}
+#progress{border-color:#9d816f}#progress small{display:block;margin:.45em 0 0}
+#message{color:#f4ccaa}#message:empty{display:none}
+@media(max-width:530px){section{padding:16px}a,button{display:block;text-align:left;width:100%;margin:8px 0}header small{font-size:11px;letter-spacing:.13em}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <small>PSYCHOLOGICAL SURVIVAL HORROR</small>
+ <h1>생존경쟁<br>404호</h1>
+ <p>세상이 망했다. 그리고 살아남아야 한다.</p>
+</header>
+<section id="progress">
+ <h2>진행 기록</h2>
+ <p id="status" role="status">기록을 읽는 중…</p>
+ <a id="continue" hidden></a>
+ <button id="backup" disabled>공통 완료 기록 백업</button>
+ <button id="import">완료 기록 가져오기</button>
+ <input type="file" id="file" accept=".json,application/json" hidden>
+ <small>백업에는 완료한 챕터만 담겨요. 진행 중인 장면은 해당 챕터에서 따로 저장하세요.</small>
+ <p role="status" id="message"></p>
+</section>
+<section><h2>CHAPTER 1 — 현관 너머</h2>
+ <a href="chapter1_step4.html">플레이 / 수동 저장 이어하기</a>
+</section>
+<section><h2>CHAPTER 2 — 뭘 어쩌냐</h2>
+ <a id="fromOne" hidden>챕터 1 기록으로 시작</a>
+ <a href="chapter2_step4.html">독립 플레이 / 수동 저장 이어하기</a>
+</section>
+<section><h2>CHAPTER 3 — 쾅쾅쾅</h2>
+ <a id="last3" href="chapter3.html?v=4#resume" hidden></a>
+ <a id="fromTwo" hidden>챕터 2 기록으로 시작</a>
+ <a href="chapter3.html?v=4">독립 플레이 / 저장 파일 불러오기</a>
+</section>
+<section><h2>CHAPTER 4 — 괜히 들였다</h2>
+ <a id="last4" href="chapter4.html#resume" hidden></a>
+ <a id="fromThree" hidden>챕터 3 기록으로 시작</a>
+ <a href="chapter4.html">독립 플레이 / 저장 파일 불러오기</a>
+</section>
+<footer>같은 브라우저에서는 완료 기록이 다음 챕터로 이어집니다. 1·2장은 수동 저장, 3·4장은 자동 저장과 수동 저장을 지원합니다. 다른 기기로 옮길 때는 이 화면에서 공통 완료 기록을 가져오세요. 이 게임은 허구입니다.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const S=window.Survival404;
+function local(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
+function showLink(id,path,label){
+ const a=$(id);a.hidden=!path;
+ if(!path){a.removeAttribute('href');return}
+ a.href=path;
+ if(label)a.textContent=label;
+}
+function refresh(){
+ if(!S?.link4){$('status').textContent='저장 기능을 불러오지 못했습니다. 새로고침해 주세요.';$('import').disabled=true;return}
+ const run=S.read(),ch=run?.chapters||{},one=ch[1],two=ch[2],three=ch[3],four=ch[4];
+ const v3=local('404-ch3-v1-auto'),v4=local('404-ch4-v1-auto');
+ const auto3=v3?.format==='404-ch3'&&v3.version===1&&typeof v3.name==='string'&&typeof v3.phase==='string'&&v3.stock;
+ const auto4=v4?.format==='404-ch4'&&v4.version===1&&typeof v4.name==='string'&&typeof v4.phase==='string'&&v4.stock&&['easy','hard'].includes(v4.diff)&&typeof v4.finished==='boolean';
+ const current3=auto3&&two&&v3.runId404===run.id&&v3.name===two.playerName&&S.sameThrough(v3.campaignBase,run,2);
+ const current4=auto4&&three&&v4.run===run.id&&v4.name===three.playerName&&S.sameThrough(v4.base,run,3);
+ const raw3=!three&&S.third(local('404-ch3-clear-v1'));
+ const path2=one&&S.link(one),path3=two&&S.link3(run),path4=three?S.link4(run):raw3?'chapter4.html#last3':null;
+ $('status').textContent=run?[Object.values(ch)[0].playerName,...Object.keys(ch).map(i=>'챕터 '+i+' 완료')].join(' · '):'공통 완료 기록 없음';
+ $('backup').disabled=!run;
+ let main=null,title='';
+ if(current4&&!v4.finished&&!four){main='chapter4.html#resume';title='챕터 4 자동 저장 이어하기'}
+ else if(three){
+  if(four&&current4&&v4.finished&&v4.result?.at===four.at){main='chapter4.html#resume';title='챕터 4 완료 장면 보기'}
+  else {main=path4;title=four?'챕터 4 다시 시작':'CHAPTER 4 이어서 시작'}
+ }else if(current3&&!v3.finished){main='chapter3.html?v=4#resume';title='챕터 3 자동 저장 이어하기'}
+ else if(two){main=path3;title='CHAPTER 3 이어서 시작'}
+ else if(one){main=path2;title='CHAPTER 2 이어서 시작'}
+ else if(auto4&&!v4.finished&&!run){main='chapter4.html#resume';title=v4.name+' · 챕터 4 자동 저장 이어하기'}
+ else if(raw3&&!run){main=path4;title=raw3.playerName+' · 3장 단독 기록으로 4장 시작'}
+ showLink('continue',main,title);
+ showLink('fromOne',path2);showLink('fromTwo',path3);
+ showLink('fromThree',path4,three?'챕터 3 기록으로 '+(four?'다시 시작':'시작'):raw3?.playerName+' · 별도 3장 기록으로 시작');
+ showLink('last3',auto3&&'chapter3.html?v=4#resume',auto3&&v3.name+' · '+(v3.finished?'챕터 3 완료 장면 보기':'챕터 3 자동 저장 이어하기'));
+ showLink('last4',auto4&&'chapter4.html#resume',auto4&&v4.name+' · '+(v4.finished?'챕터 4 완료 장면 보기':'챕터 4 자동 저장 이어하기'));
+}
+$('backup').onclick=()=>{const s=S.read();if(s)S.download(s);else refresh()};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ try{
+  const f=$('file').files[0];if(!f)return;
+  if(f.size>750000)throw Error('파일이 너무 큽니다.');
+  const raw=JSON.parse(await f.text());
+  let s=S.normalize(raw);
+  if(!s&&raw?.chapter===3&&raw.campaign404){
+   const nested=S.normalize(raw.campaign404);
+   if(nested?.chapters[3]&&JSON.stringify(S.third(raw))===JSON.stringify(nested.chapters[3]))s=nested;
+  }
+  if(!s)throw Error('공통 완료 기록을 선택하세요. 3장 단독 클리어 파일은 4장 안에서 불러올 수 있습니다.');
+  if(localStorage.getItem(S.KEY)&&!confirm('현재 공통 완료 기록을 '+Object.values(s.chapters)[0].playerName+'의 '+Object.keys(s.chapters).join('·')+'장 기록으로 교체할까요? 각 장의 진행 저장은 그대로 남습니다.'))return;
+  S.write(s);refresh();$('message').textContent='완료 기록을 가져왔습니다.';
+ }catch(e){$('message').textContent=e instanceof SyntaxError?'올바른 JSON 저장 파일을 선택하세요.':'가져오기 실패 · '+e.message}
+ finally{$('file').value=''}
+};
+window.addEventListener('pageshow',refresh);
+window.addEventListener('storage',refresh);
+refresh();
+</script>
+</body>
+</html>
